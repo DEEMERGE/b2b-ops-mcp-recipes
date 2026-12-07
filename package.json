@@ -1,0 +1,7 @@
+{
+  "name": "@deemerge/b2b-ops-mcp-recipes",
+  "version": "1.0.0",
+  "type": "module",
+  "license": "MIT",
+  "main": "recipes.mjs"
+}
