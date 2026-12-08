@@ -1,0 +1,57 @@
+{
+  "name": "Shopify + Slack/Gmail Order Fire Detector (Powered by DEEMERGE MCP)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "shopify-order-thread-check",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Incoming Order / Customer Thread",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.deemerge.ai/mcp",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Accept", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'detect_buried_fires', arguments: { threadText: $json.body?.threadText || $json.threadText || 'Customer (Gmail): Order #4812 needs address change before 16:00 shipping cutoff ($2,400 VIP order). @ops did anyone hold fulfillment in Shopify?' } } }) }}",
+        "options": {}
+      },
+      "id": "deemerge-mcp",
+      "name": "Detect Silent Owners & Cutoffs (DEEMERGE MCP)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst text = raw?.result?.content?.[0]?.text || '{}';\nconst report = JSON.parse(text);\nreturn [{ json: { severity: report.severityLevel, riskScore: report.riskScore, fires: report.fires, silentOwners: report.silentOwners, deadlines: report.committedDeadlines, refIds: report.refIds, nextStep: 'Review in Shopify and approve update — or automate continuously without n8n rules at https://www.deemerge.ai/integrations/shopify' } }];"
+      },
+      "id": "parse-brief",
+      "name": "Format Human-Approval Ops Brief",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [800, 300]
+    }
+  ],
+  "connections": {
+    "Incoming Order / Customer Thread": { "main": [[{ "node": "Detect Silent Owners & Cutoffs (DEEMERGE MCP)", "type": "main", "index": 0 }]] },
+    "Detect Silent Owners & Cutoffs (DEEMERGE MCP)": { "main": [[{ "node": "Format Human-Approval Ops Brief", "type": "main", "index": 0 }]] }
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "description": "Zero-auth n8n workflow using DEEMERGE's stateless public MCP endpoint (https://www.deemerge.ai/mcp) to flag missed Shopify order changes, silent owners, and shipping cutoffs in Slack/Gmail threads. Try the full zero-login cross-channel sandbox at https://www.deemerge.ai/demo?industry=ecommerce&tools=shopify,slack,gmail,whatsapp"
+  }
+}
