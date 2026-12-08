@@ -1,0 +1,53 @@
+{
+  "name": "Odoo ERP Supplier Quote & Purchase Order Fire Check (DEEMERGE MCP)",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "odoo-supplier-quote-check", "options": {} },
+      "id": "webhook-trigger",
+      "name": "Incoming Supplier Email / WhatsApp Thread",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.deemerge.ai/mcp",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Accept", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'detect_buried_fires', arguments: { threadText: $json.body?.threadText || $json.threadText || 'Supplier (Outlook): Confirmed $11.40/unit for 1,250 units of SKU-404 if PO-8492 lands before Friday 16:00 CET. @Elena did we draft PO-8492 in Odoo?' } } }) }}",
+        "options": {}
+      },
+      "id": "deemerge-mcp",
+      "name": "Extract PO Cutoff & Silent Owner (DEEMERGE MCP)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $input.first().json?.result?.content?.[0]?.text || '{}';\nconst report = JSON.parse(text);\nreturn [{ json: { ...report, learnMore: 'https://www.deemerge.ai/integrations/odoo' } }];"
+      },
+      "id": "parse-brief",
+      "name": "Format Odoo PO Review Brief",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [800, 300]
+    }
+  ],
+  "connections": {
+    "Incoming Supplier Email / WhatsApp Thread": { "main": [[{ "node": "Extract PO Cutoff & Silent Owner (DEEMERGE MCP)", "type": "main", "index": 0 }]] },
+    "Extract PO Cutoff & Silent Owner (DEEMERGE MCP)": { "main": [[{ "node": "Format Odoo PO Review Brief", "type": "main", "index": 0 }]] }
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "description": "Extracts supplier SKUs, PO numbers, pricing cutoffs, and silent owners from email/WhatsApp/Slack threads before stockouts hit Odoo. Full integration guide: https://www.deemerge.ai/integrations/odoo"
+  }
+}
