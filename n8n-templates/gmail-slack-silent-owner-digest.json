@@ -1,0 +1,53 @@
+{
+  "name": "Gmail + Slack Silent Owner Daily Digest (DEEMERGE MCP)",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "gmail-slack-silent-owners", "options": {} },
+      "id": "webhook-trigger",
+      "name": "Thread Payload Input",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.deemerge.ai/mcp",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Accept", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'extract_silent_owners', arguments: { threadText: $json.body?.threadText || $json.threadText || 'Client (Gmail): Can you confirm annual pricing for 45 seats by Thursday 14:30?\\nLead (Slack #sales): @Daniel did anyone reply to this email yet?' } } }) }}",
+        "options": {}
+      },
+      "id": "deemerge-mcp",
+      "name": "Extract Silent Owners (DEEMERGE MCP)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $input.first().json?.result?.content?.[0]?.text || '{}';\nconst report = JSON.parse(text);\nreturn [{ json: { ...report, learnMore: 'https://www.deemerge.ai/integrations/gmail-and-slack' } }];"
+      },
+      "id": "parse-brief",
+      "name": "Format Silent Owner Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [800, 300]
+    }
+  ],
+  "connections": {
+    "Thread Payload Input": { "main": [[{ "node": "Extract Silent Owners (DEEMERGE MCP)", "type": "main", "index": 0 }]] },
+    "Extract Silent Owners (DEEMERGE MCP)": { "main": [[{ "node": "Format Silent Owner Digest", "type": "main", "index": 0 }]] }
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "description": "Identifies team members asked to reply or act across Gmail and Slack who have not responded yet — using DEEMERGE's free stateless MCP endpoint. Live sandbox: https://www.deemerge.ai/integrations/gmail-and-slack"
+  }
+}
